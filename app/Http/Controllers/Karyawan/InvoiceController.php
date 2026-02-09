@@ -10,6 +10,7 @@ use PDF;
 class InvoiceController extends Controller
 {
        // Invoice
+
     public function invoicekar(Request $request)
     {
       $invoice = transaksi::with('price')
@@ -26,22 +27,29 @@ class InvoiceController extends Controller
       return view('karyawan.laporan.invoice', compact('invoice','data','bank'));
     }
 
-    // Cetak invoice
-    public function cetakinvoice(Request $request)
-    {
-       $invoice = transaksi::with('price')
-      ->where('user_id',Auth::id())
-      ->where('id',$request->id)
-      ->get();
+   public function cetakinvoice(Request $request)
+{
+    $invoice = transaksi::with('price')
+        ->where('user_id', Auth::id())
+        ->where('id', $request->id)
+        ->get();
 
-      $data = transaksi::with('customers','user')
-      ->where('user_id',Auth::id())
-      ->where('id',$request->id)
-      ->first();
+    $data = transaksi::with('customers','user')
+        ->where('user_id', Auth::id())
+        ->where('id', $request->id)
+        ->first();
 
-      $bank = DataBank::get();
-
-      $pdf = PDF::loadView('karyawan.laporan.cetak', compact('invoice','data','bank'))->setPaper('a4', 'landscape');
-      return $pdf->stream();
+    $bank = [];
+    if ($data->jenis_pembayaran === 'Transfer') {
+        $bank = DataBank::get();
     }
+
+    $pdf = PDF::loadView(
+        'karyawan.laporan.cetak',
+        compact('invoice','data','bank')
+    )->setPaper('a4', 'landscape');
+
+    return $pdf->stream();
+}
+
 }

@@ -53,7 +53,14 @@
                                   </td>
                                   <td>{{$item->harga_user->nama_cabang}}</td>
                                   <td>
-                                      <a class="btn btn-sm btn-success" data-toggle="modal" data-id="{{$item->id}}" data-id-jenis="{{$item->jenis}}" data-id-kg="{{$item->kg}}" data-id-harga="{{$item->harga}}" data-id-hari="{{$item->hari}}" data-id-status="{{$item->status}}" id="click_harga" data-target="#edit_harga" style="color:white">Edit</a>
+                                      <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                                          <a class="btn btn-sm btn-success" data-toggle="modal" data-id="{{$item->id}}" data-id-jenis="{{$item->jenis}}" data-id-kg="{{$item->kg}}" data-id-harga="{{$item->harga}}" data-id-hari="{{$item->hari}}" data-id-status="{{$item->status}}" id="click_harga" data-target="#edit_harga" style="color:white">Edit</a>
+                                          <form action="{{ url('delete-harga') }}" method="POST" style="display:inline;" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data harga ini?');">
+                                              @csrf
+                                              <input type="hidden" name="id" value="{{$item->id}}">
+                                              <button type="submit" class="btn btn-sm btn-danger" style="color:white">Hapus</button>
+                                          </form>
+                                      </div>
                                   </td>
                               </tr>
                               <?php $no++; ?>
@@ -196,6 +203,7 @@ $(document).on('click','#click_harga', function(){
     $("#status").val(status)
 
 });
+
 // Proses Edit harga
 $(document).on('click','#simpan_harga', function(){
     var id_harga = $("#id_harga").val();

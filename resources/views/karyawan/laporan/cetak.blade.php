@@ -109,12 +109,23 @@
                 </tr>
             </tbody>
         </table>
-        <h6>Metode Pembayaran :</h6>
-        <ol style="font-size: 12px">
-          @foreach ($bank as $banks)
-            <li style="color: black"> {{$banks->nama_bank}} <br> {{$banks->no_rekening}} a/n {{$banks->nama_pemilik}}</li>
-          @endforeach
-        </ol>
+       <h6>Metode Pembayaran :</h6>
+
+@if ($data->jenis_pembayaran === 'Tunai')
+    <p style="font-size:14px; color:black">
+        Tunai (Cash)
+    </p>
+@else
+    <ol style="font-size: 12px">
+        @foreach ($bank as $banks)
+            <li style="color: black">
+                {{ $banks->nama_bank }} <br>
+                {{ $banks->no_rekening }} a/n {{ $banks->nama_pemilik }}
+            </li>
+        @endforeach
+    </ol>
+@endif
+
     </div>
 </body>
 </html>

@@ -122,4 +122,48 @@ class FinanceController extends Controller
       return $editharga;
 
     }
+
+    // Proses delete harga
+    public function hargadelete(Request $request)
+    {
+      try {
+        \Log::info('Delete harga request received', [
+          'id' => $request->id,
+          'all_params' => $request->all()
+        ]);
+
+        $harga = harga::find($request->id);
+        if (!$harga) {
+          \Log::warning('Harga not found', ['id' => $request->id]);
+          Session::flash('error', 'Data harga tidak ditemukan!');
+          return redirect('data-harga');
+        }
+
+        // Cek apakah ada transaksi yang menggunakan harga ini
+        $transaksiCount = transaksi::where('harga_id', $request->id)->count();
+        \Log::info('Transaksi count', ['harga_id' => $request->id, 'count' => $transaksiCount]);
+        
+        if ($transaksiCount > 0) {
+          Session::flash('error', 'Tidak bisa menghapus harga ini karena masih digunakan oleh ' . $transaksiCount . ' transaksi. Hapus transaksi terlebih dahulu atau ubah status harga menjadi "Tidak Aktif".');
+          return redirect('data-harga');
+        }
+
+        $jenis = $harga->jenis;
+        $harga->delete();
+        \Log::info('Harga deleted successfully', ['id' => $request->id, 'jenis' => $jenis]);
+        
+        Session::flash('success', 'Data harga "' . $jenis . '" berhasil dihapus!');
+        return redirect('data-harga');
+        
+      } catch (\Exception $e) {
+        \Log::error('Error deleting harga', [
+          'harga_id' => $request->id,
+          'message' => $e->getMessage(),
+          'file' => $e->getFile(),
+          'line' => $e->getLine()
+        ]);
+        Session::flash('error', 'Gagal menghapus data: ' . $e->getMessage());
+        return redirect('data-harga');
+      }
+    }
 }

@@ -1,0 +1,235 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                   IMPLEMENTASI EMAIL SMTP - VISUAL GUIDE                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ WORKFLOW SYSTEM EMAIL NOTIFIKASI LAUNDRY SELESAI                             │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+                                    🖥️ KARYAWAN
+                                        │
+                                        │ Buka halaman Order
+                                        ▼
+                    ┌─────────────────────────────────┐
+                    │  resources/views/              │
+                    │  karyawan/transaksi/           │
+                    │  order.blade.php               │
+                    │  (Halaman daftar order)        │
+                    └────────────────┬────────────────┘
+                                     │
+                              Klik tombol "Selesai"
+                                     │
+                                     ▼
+                    ┌─────────────────────────────────┐
+                    │ Frontend JavaScript:            │
+                    │ $.get('update-status-laundry',  │
+                    │         {id: xxx})              │
+                    └────────────────┬────────────────┘
+                                     │
+                     🌐 HTTP Request ke Backend
+                                     │
+                                     ▼
+        ┌────────────────────────────────────────────────┐
+        │  routes/web.php                                │
+        │  Route::get('update-status-laundry',           │
+        │      'Karyawan\PelayananController@...')       │
+        └──────────────────┬─────────────────────────────┘
+                           │
+                           ▼
+        ┌────────────────────────────────────────────────┐
+        │  app/Http/Controllers/                         │
+        │  Karyawan/PelayananController.php              │
+        │  Method: updateStatusLaundry()                 │
+        │  (Line 166-227)                                │
+        └──────────┬─────────────────────────────────────┘
+                   │
+        ┌──────────▼──────────┐
+        │ Update DB:          │
+        │ status_order='Done' │
+        └──────────┬──────────┘
+                   │
+        ┌──────────▼──────────────────────────┐
+        │ Check Setting:                       │
+        │ setNotificationEmail(1) == 1 ?      │
+        └──────────┬───────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────┐
+        │         YA / AKTIF ✓                │
+        └──────────┬───────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────────┐
+        │ dispatch(new DoneCustomerJob($data))    │
+        │                                         │
+        │ $data = {                               │
+        │   email,                                │
+        │   invoice,                              │
+        │   customer,                             │
+        │   nama_laundry,                         │
+        │   alamat_laundry                        │
+        │ }                                       │
+        └──────────┬──────────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────┐
+        │  Queue System                        │
+        │  QUEUE_CONNECTION=sync              │
+        │  (sync = langsung, tidak queue)     │
+        └──────────┬──────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────┐
+        │  app/Jobs/                           │
+        │  DoneCustomerJob.php                │
+        │  Method: handle()                    │
+        └──────────┬──────────────────────────┘
+                   │
+        ┌──────────▼─────────────────────────────┐
+        │  Mail::to($data['email'])              │
+        │    ->send(new DoneCustomer($data))    │
+        └──────────┬─────────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────────┐
+        │  app/Mail/                              │
+        │  DoneCustomer.php                      │
+        │  (Mailable Class)                      │
+        │                                        │
+        │  Render template:                      │
+        │  resources/views/emails/done.blade.php│
+        └──────────┬──────────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────────┐
+        │  config/mail.php                        │
+        │  Read SMTP Config from .env:            │
+        │  - MAIL_DRIVER=smtp                    │
+        │  - MAIL_HOST=smtp.gmail.com            │
+        │  - MAIL_PORT=587                       │
+        │  - MAIL_USERNAME=***                   │
+        │  - MAIL_PASSWORD=***                   │
+        │  - MAIL_ENCRYPTION=tls                 │
+        └──────────┬──────────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────────┐
+        │  Swift Mailer (Laravel Mail Library)    │
+        │  Connect ke Gmail SMTP:                 │
+        │  - Host: smtp.gmail.com                │
+        │  - Port: 587                           │
+        │  - TLS: Enable                         │
+        │  - Auth: Username & App Password       │
+        └──────────┬──────────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────────┐
+        │  🌐 INTERNET                            │
+        │  SMTP Connection (TLS Encrypted)       │
+        └──────────┬──────────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────────┐
+        │  📨 Gmail SMTP Server                    │
+        │  smtp.gmail.com:587                    │
+        │  (Google Infrastructure)               │
+        └──────────┬──────────────────────────────┘
+                   │
+        ┌──────────▼──────────────────────────────┐
+        │  ✅ Email Sent Successfully!            │
+        │  Email ID: <timestamp_id>              │
+        └──────────┬──────────────────────────────┘
+                   │
+                   ▼
+              📧 CUSTOMER INBOX
+              (Email masuk dalam 5-30 detik)
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ EMAIL YANG DITERIMA CUSTOMER                                                 │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  Subject: Laundry Selesai                                                  │
+│  From: E-Laundry <email_anda@gmail.com>                                   │
+│  To: customer@example.com                                                 │
+│                                                                              │
+│  ┌────────────────────────────────────────────────────────────────────┐   │
+│  │                                                                    │   │
+│  │              🎉 LAUNDRY SELESAI! 🎉                              │   │
+│  │                                                                    │   │
+│  │  Halo, Kak {{customer_name}}.                                    │   │
+│  │                                                                    │   │
+│  │  Kami ingin memberitahu bahwa Laundry kakak dengan nomor          │   │
+│  │  invoice INV-2025-001 sudah selesai dan sudah bisa diambil.       │   │
+│  │                                                                    │   │
+│  │  📦 Invoice: INV-2025-001                                        │   │
+│  │  👤 Nama: Budi Santoso                                           │   │
+│  │  🏪 Laundry: Laundry Jaya                                        │   │
+│  │  📍 Alamat: Jl. Merdeka No.123                                   │   │
+│  │                                                                    │   │
+│  │  Terima Kasih,                                                   │   │
+│  │  Tim E-Laundry                                                   │   │
+│  │                                                                    │   │
+│  └────────────────────────────────────────────────────────────────────┘   │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ FILE DEPENDENCIES                                                            │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  .env                                                                       │
+│  ├─ MAIL_DRIVER ─────┐                                                     │
+│  ├─ MAIL_HOST        ├──→ config/mail.php ─→ Swift Mailer                 │
+│  ├─ MAIL_PORT        │                                                     │
+│  ├─ MAIL_USERNAME    ├──→ Authentication                                  │
+│  └─ MAIL_PASSWORD ───┘                                                     │
+│                                                                              │
+│  app/Http/Controllers/Karyawan/PelayananController.php                     │
+│  └─ updateStatusLaundry() ─→ Check: setNotificationEmail()                │
+│                             ├─→ app/Helpers/Model.php                     │
+│                             ├─→ dispatch(DoneCustomerJob)                 │
+│                             └─→ app/Jobs/DoneCustomerJob.php              │
+│                                                                              │
+│  app/Jobs/DoneCustomerJob.php                                              │
+│  └─ handle() ─→ Mail::to()->send(DoneCustomer)                            │
+│                └─→ app/Mail/DoneCustomer.php                             │
+│                   └─→ resources/views/emails/done.blade.php              │
+│                                                                              │
+│  config/mail.php                                                           │
+│  └─ Baca dari .env ─→ Kirim ke Swift Mailer ─→ SMTP Gmail                │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ SETTINGS YANG DIPERLUKAN                                                    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Database Table: notifications_settings                                     │
+│                                                                              │
+│  Column: email                                                             │
+│  Value: 1 (aktif) atau 0 (tidak aktif)                                   │
+│                                                                              │
+│  Check Query:                                                              │
+│  SELECT email FROM notifications_settings WHERE id = 1;                  │
+│                                                                              │
+│  Result harus: email = 1 (agar email terkirim)                           │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ QUEUE CONNECTION TYPES                                                      │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ DEVELOPMENT / TESTING:                                                      │
+│ ├─ QUEUE_CONNECTION=sync                                                   │
+│ │  └─ Job dijalankan langsung (blocking)                                  │
+│ │  └─ Email terkirim instantly                                            │
+│ │  └─ Cocok untuk: testing, debugging                                     │
+│ │                                                                          │
+│ PRODUCTION:                                                                │
+│ ├─ QUEUE_CONNECTION=redis                                                 │
+│ │  └─ Job di-queue di Redis                                              │
+│ │  └─ Email terkirim di background                                       │
+│ │  └─ Butuh: Redis server running                                        │
+│ │                                                                          │
+│ ALTERNATIVE:                                                              │
+│ ├─ QUEUE_CONNECTION=database                                              │
+│ │  └─ Job di-queue di database table                                     │
+│ │  └─ Email terkirim di background                                       │
+│ │  └─ Butuh: Worker process (php artisan queue:work)                     │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘

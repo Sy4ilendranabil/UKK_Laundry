@@ -1,0 +1,17 @@
+// Copy paste ke php artisan tinker
+
+// Test 1: Lihat harga terakhir
+$harga = App\Models\harga::orderBy('id', 'DESC')->first();
+echo "Harga ID: " . $harga->id . ", Jenis: " . $harga->jenis . "\n";
+
+// Test 2: Cek transaksi yang menggunakan harga
+$count = App\Models\transaksi::where('harga_id', $harga->id)->count();
+echo "Transaksi yang menggunakan harga ini: " . $count . "\n";
+
+// Test 3: Coba delete
+try {
+    $result = $harga->delete();
+    echo "Delete result: " . ($result ? "SUCCESS" : "FAILED") . "\n";
+} catch (Exception $e) {
+    echo "Error: " . $e->getMessage() . "\n";
+}

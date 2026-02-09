@@ -1,0 +1,212 @@
+═══════════════════════════════════════════════════════════════════════════════
+        ✅ PAYMENT CHECK - EMAIL INVOICE HANYA JIKA SUDAH LUNAS
+═════════════════════════════════════════════════════════════════════════════════
+
+🔒 FITUR BARU: Email Invoice Hanya Dikirim Jika Pembayaran SUCCESS
+
+Sekarang email dengan invoice HANYA dikirim kepada customer jika:
+✓ Status Pembayaran = 'Success' (SUDAH LUNAS)
+✗ Status Pembayaran = 'Pending' → Email TIDAK dikirim
+
+
+═════════════════════════════════════════════════════════════════════════════════
+📋 PERUBAHAN YANG DITERAPKAN:
+═════════════════════════════════════════════════════════════════════════════════
+
+FILE: app/Http/Controllers/Karyawan/PelayananController.php
+METHOD: updateStatusLaundry() (Line 194)
+
+SEBELUM (❌ Kirim email tanpa cek pembayaran):
+────────────────────────────────────────────
+if (setNotificationEmail(1) == 1) {
+    // Kirim email langsung tanpa cek status pembayaran
+    dispatch(new DoneCustomerJob($data));
+}
+
+SESUDAH (✅ Cek pembayaran sebelum kirim email):
+────────────────────────────────────────────
+if (setNotificationEmail(1) == 1 && $transaksi->status_payment == 'Success') {
+    // Email hanya dikirim jika pembayaran SUDAH SUCCESS
+    dispatch(new DoneCustomerJob($data));
+}
+
+PERUBAHAN: Tambahan condition && $transaksi->status_payment == 'Success'
+
+
+═════════════════════════════════════════════════════════════════════════════════
+🔄 WORKFLOW PEMBAYARAN:
+═════════════════════════════════════════════════════════════════════════════════
+
+SCENARIO 1: Karyawan klik "Bayar" (status_payment masih PENDING)
+──────────────────────────────────────────────────────────────
+Customer → Status: PENDING
+   ↓
+Karyawan klik "Bayar"
+   ↓
+Status pembayaran berubah → SUCCESS
+   ↓
+✅ Email invoice dikirim ke customer
+
+
+SCENARIO 2: Karyawan klik "Selesai" (status_order Process → Done)
+──────────────────────────────────────────────────────────────
+Requirement: Pembayaran SUDAH SUCCESS
+   ↓
+Karyawan klik "Selesai"
+   ↓
+status_order: Process → Done
+status_order: Done → Delivery
+   ↓
+Check: Apakah status_payment == 'Success'?
+   ├─ YA → ✅ Email invoice dengan detail transaksi dikirim
+   └─ TIDAK → ✗ Email TIDAK dikirim
+   ↓
+Notifikasi app tetap dikirim (tidak peduli status pembayaran)
+
+
+SCENARIO 3: Customer belum bayar, karyawan mark as "Selesai"
+──────────────────────────────────────────────────────────────
+Status: PENDING (belum bayar)
+   ↓
+Karyawan klik "Selesai"
+   ↓
+Status laundry berubah → Done
+   ↓
+Check: status_payment == 'Success'? NO
+   ↓
+❌ Email invoice TIDAK dikirim
+✓ Notifikasi app tetap masuk
+✓ Telegram/WhatsApp tetap dikirim (jika aktif)
+
+
+═════════════════════════════════════════════════════════════════════════════════
+📧 KAPAN EMAIL DIKIRIM?
+═════════════════════════════════════════════════════════════════════════════════
+
+✅ EMAIL DIKIRIM jika:
+   1. Email Notifications AKTIF di Settings
+   2. Status Pembayaran = 'Success' (LUNAS)
+   3. Status Order berubah menjadi 'Done'
+
+❌ EMAIL TIDAK DIKIRIM jika:
+   1. Email Notifications TIDAK aktif
+   2. Status Pembayaran = 'Pending' (BELUM BAYAR)
+   3. Status Order masih 'Process'
+
+📱 NOTIFIKASI APP TETAP DIKIRIM:
+   (Tidak tergantung status pembayaran)
+   - Notifikasi app masuk
+   - Telegram/WhatsApp masuk (jika aktif)
+
+
+═════════════════════════════════════════════════════════════════════════════════
+🧪 CARA TEST:
+═════════════════════════════════════════════════════════════════════════════════
+
+TEST CASE 1: Email DIKIRIM (Pembayaran Lunas)
+─────────────────────────────────────────────
+1. Buka Order Management
+2. Pilih order dengan status_payment = 'Success'
+3. Status order = 'Process'
+4. Klik "Selesai"
+5. ✅ Email dikirim ke customer dengan invoice
+
+
+TEST CASE 2: Email TIDAK Dikirim (Pembayaran Pending)
+─────────────────────────────────────────────────────
+1. Buka Order Management
+2. Pilih order dengan status_payment = 'Pending'
+3. Status order = 'Process'
+4. Klik "Selesai"
+5. ✗ Email TIDAK dikirim
+6. ✓ Tapi notifikasi app tetap masuk
+
+
+TEST CASE 3: Bayar Dulu Baru Selesai
+────────────────────────────────────
+1. Order dengan status_payment = 'Pending'
+2. Klik "Bayar" → status berubah menjadi 'Success'
+3. Klik "Selesai" → status_order berubah menjadi 'Done'
+4. ✅ Email dikirim dengan invoice
+
+
+═════════════════════════════════════════════════════════════════════════════════
+📝 CODE LOGIC:
+═════════════════════════════════════════════════════════════════════════════════
+
+```php
+// Cek email notif HANYA jika pembayaran sudah SUCCESS
+if (setNotificationEmail(1) == 1 && $transaksi->status_payment == 'Success') {
+    $data = array(
+        'email'           => $transaksi->email_customer,
+        'invoice'         => $transaksi->invoice,
+        'customer'        => $transaksi->customer,
+        'nama_laundry'    => Auth::user()->nama_cabang,
+        'alamat_laundry'  => Auth::user()->alamat_cabang,
+        'tgl_transaksi'   => $transaksi->tgl_transaksi,
+        'tgl_ambil'       => $transaksi->tgl_ambil,
+        'jenis_laundry'   => $transaksi->price->jenis ?? 'N/A',
+        'harga_akhir'     => $transaksi->harga_akhir,
+        'status_order'    => $transaksi->status_order,
+        'status_payment'  => $transaksi->status_payment,
+    );
+
+    dispatch(new DoneCustomerJob($data));
+}
+```
+
+LOGIKA:
+1. Check: setNotificationEmail(1) == 1?
+   → Email Notifications aktif?
+
+2. Check: $transaksi->status_payment == 'Success'?
+   → Pembayaran sudah lunas?
+
+3. JIKA KEDUA KONDISI TRUE:
+   → Dispatch job untuk kirim email dengan invoice
+
+4. JIKA SALAH SATU FALSE:
+   → Email TIDAK dikirim
+
+
+═════════════════════════════════════════════════════════════════════════════════
+✨ KEAMANAN & BUSINESS LOGIC:
+═════════════════════════════════════════════════════════════════════════════════
+
+✓ Mencegah pengiriman invoice ke customer yang belum bayar
+✓ Menjaga professional image (tidak kirim invoice padahal belum lunas)
+✓ Urutan logis: Pembayaran dulu, baru kirim invoice
+✓ Notifikasi app tetap berfungsi (customer tahu laundry selesai)
+✓ Fleksibel: Admin bisa disable email notifications dari Settings
+
+
+═════════════════════════════════════════════════════════════════════════════════
+🎯 KONDISI PENGIRIMAN EMAIL:
+═════════════════════════════════════════════════════════════════════════════════
+
+Email Invoice dengan Detail Transaksi Dikirim HANYA jika:
+
+┌─────────────────────────────────────────────────┐
+│ Email Notifications = AKTIF di Settings         │
+│          AND                                    │
+│ Status Pembayaran = 'Success'                  │
+│          AND
+                   │
+│ Status Laundry berubah menjadi 'Done'          │
+└─────────────────────────────────────────────────┘
+
+Semua kondisi HARUS TRUE, jika ada yang FALSE → Email TIDAK dikirim
+
+
+═════════════════════════════════════════════════════════════════════════════════
+✅ IMPLEMENTASI SELESAI!
+═════════════════════════════════════════════════════════════════════════════════
+
+✓ Email invoice hanya dikirim jika pembayaran SUDAH LUNAS
+✓ Notifikasi app tetap dikirim walaupun belum bayar
+✓ Business logic terjaga dengan baik
+✓ Professional dan aman
+
+Sekarang customer hanya terima invoice email jika sudah bayar! 🔒
+
+═════════════════════════════════════════════════════════════════════════════════

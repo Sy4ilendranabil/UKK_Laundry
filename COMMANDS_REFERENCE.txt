@@ -1,0 +1,310 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║              COMMANDS SIAP PAKAI - EMAIL SMTP TESTING & DEBUGGING             ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ BUKA TERMINAL                                                                │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ PowerShell / CMD / Git Bash                                                │
+│ Navigasi ke folder project:                                                │
+│                                                                              │
+│ cd "c:\Nabil_Tampung\Percobaan UKK\latihan_ukk\Pengolahan Laundry\laundry"  │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 1️⃣  TEST EMAIL DENGAN TINKER                                                 │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Masuk ke Tinker:                                                           │
+│                                                                              │
+│     php artisan tinker                                                     │
+│                                                                              │
+│ Di dalam tinker, run one-by-one:                                          │
+│                                                                              │
+│ • Test Konfigurasi Mail:                                                  │
+│                                                                              │
+│     config('mail')                                                         │
+│                                                                              │
+│   Akan tampil semua setting mail dari .env                                │
+│                                                                              │
+│                                                                              │
+│ • Test Basic Raw Email:                                                   │
+│                                                                              │
+│     Mail::raw('Test Email dari Laravel!', function($m) {                 │
+│         $m->to('test@gmail.com')->subject('Test Email SMTP');            │
+│     });                                                                    │
+│                                                                              │
+│   Jika berhasil, email langsung masuk inbox dalam 5-30 detik            │
+│                                                                              │
+│                                                                              │
+│ • Test dengan Mailable Class DoneCustomer:                               │
+│                                                                              │
+│     $data = [                                                            │
+│         'email' => 'customer@example.com',                              │
+│         'invoice' => 'INV-2025-001',                                    │
+│         'customer' => 'Budi Santoso',                                   │
+│         'nama_laundry' => 'Laundry Jaya',                               │
+│         'alamat_laundry' => 'Jl. Merdeka No.123'                        │
+│     ];                                                                   │
+│                                                                              │
+│     Mail::to($data['email'])->send(new App\Mail\DoneCustomer($data));   │
+│                                                                              │
+│                                                                              │
+│ • Test Queue Job:                                                        │
+│                                                                              │
+│     dispatch(new App\Jobs\DoneCustomerJob($data));                      │
+│                                                                              │
+│                                                                              │
+│ • Exit Tinker:                                                           │
+│                                                                              │
+│     exit                                                                  │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 2️⃣  CEK LOG FILE UNTUK ERROR DETAILS                                         │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Terminal 1 - Monitor logs real-time:                                       │
+│                                                                              │
+│     tail -f storage/logs/laravel.log                                      │
+│                                                                              │
+│ (Jika pakai Windows PowerShell, bisa gunakan)                             │
+│                                                                              │
+│     Get-Content storage/logs/laravel.log -Wait                           │
+│                                                                              │
+│ Terminal 2 - Jalankan test:                                              │
+│                                                                              │
+│     php artisan tinker                                                    │
+│     # Run test commands                                                   │
+│                                                                              │
+│ Monitor Terminal 1 untuk melihat error detail                             │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 3️⃣  CHECK MAIL CONFIG                                                        │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ php artisan tinker                                                         │
+│                                                                              │
+│ # Cek driver                                                              │
+│ config('mail.driver')                                                     │
+│                                                                              │
+│ # Cek host                                                                │
+│ config('mail.host')                                                       │
+│                                                                              │
+│ # Cek port                                                                │
+│ config('mail.port')                                                       │
+│                                                                              │
+│ # Cek username                                                            │
+│ config('mail.username')                                                   │
+│                                                                              │
+│ # Cek encryption                                                          │
+│ config('mail.encryption')                                                 │
+│                                                                              │
+│ # Cek semuanya                                                            │
+│ config('mail')                                                            │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 4️⃣  CHECK DATABASE NOTIFICATION SETTINGS                                     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ php artisan tinker                                                         │
+│                                                                              │
+│ # Cek email notification setting                                          │
+│ DB::select('SELECT * FROM notifications_settings LIMIT 1')              │
+│                                                                              │
+│ # Check specific email column                                             │
+│ DB::select('SELECT email FROM notifications_settings WHERE id = 1')     │
+│                                                                              │
+│ # Atau pakai Eloquent:                                                    │
+│ App\Models\notifications_setting::first()                                │
+│                                                                              │
+│ # Cek column 'email'                                                      │
+│ App\Models\notifications_setting::first()->email                         │
+│                                                                              │
+│ # Jika return 1, email notif aktif ✓                                     │
+│ # Jika return 0, email notif tidak aktif ✗                               │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 5️⃣  UNIT TESTING EMAIL                                                       │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Run semua tests:                                                          │
+│                                                                              │
+│     php artisan test                                                      │
+│                                                                              │
+│ Run email test specific:                                                  │
+│                                                                              │
+│     php artisan test tests/Feature/EmailNotificationTest.php             │
+│                                                                              │
+│ Run dengan verbose:                                                       │
+│                                                                              │
+│     php artisan test --verbose                                           │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 6️⃣  CLEAR CACHE & CONFIG                                                     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Jika change .env, perlu refresh config:                                   │
+│                                                                              │
+│     php artisan config:clear                                              │
+│     php artisan cache:clear                                               │
+│     php artisan config:cache                                              │
+│                                                                              │
+│ Atau jalankan semua sekaligus:                                           │
+│                                                                              │
+│     php artisan config:clear && php artisan cache:clear                  │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 7️⃣  SIMULATE PRODUCTION ORDER                                                │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Simulasi order laundry selesai dengan tinker:                             │
+│                                                                              │
+│ # Cari transaksi dengan status 'Process'                                 │
+│ $trx = App\Models\transaksi::where('status_order', 'Process')->first(); │
+│                                                                              │
+│ # Update ke 'Done'                                                        │
+│ $trx->update(['status_order' => 'Done']);                               │
+│                                                                              │
+│ # Manaually dispatch job                                                 │
+│ $data = [                                                                │
+│     'email' => $trx->email_customer,                                    │
+│     'invoice' => $trx->invoice,                                         │
+│     'customer' => $trx->customer,                                       │
+│     'nama_laundry' => 'Laundry Jaya',                                   │
+│     'alamat_laundry' => 'Jl. Merdeka'                                   │
+│ ];                                                                        │
+│                                                                              │
+│ dispatch(new App\Jobs\DoneCustomerJob($data));                          │
+│                                                                              │
+│ # Check email masuk inbox customer                                       │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 8️⃣  DEBUG MODE - LIHAT FULL ERROR MESSAGE                                    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Pastikan di .env:                                                         │
+│                                                                              │
+│     APP_DEBUG=true                                                        │
+│                                                                              │
+│ Restart app:                                                              │
+│                                                                              │
+│     php artisan serve                                                    │
+│                                                                              │
+│ Atau jika sudah running, tekan CTRL+C dan jalankan lagi                 │
+│                                                                              │
+│ Setiap error akan tampil dengan detail stack trace                       │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 9️⃣  GUNAKAN MAILTRAP UNTUK TESTING (ALTERNATIF GMAIL)                        │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ 1. Daftar di https://mailtrap.io (gratis)                                 │
+│ 2. Buat inbox baru                                                        │
+│ 3. Copy SMTP credentials dari dashboard                                  │
+│ 4. Update .env:                                                           │
+│                                                                              │
+│     MAIL_DRIVER=smtp                                                     │
+│     MAIL_HOST=smtp.mailtrap.io                                           │
+│     MAIL_PORT=2525                                                       │
+│     MAIL_USERNAME=<copy dari mailtrap>                                   │
+│     MAIL_PASSWORD=<copy dari mailtrap>                                   │
+│     MAIL_ENCRYPTION=tls                                                  │
+│                                                                              │
+│ 5. Refresh config:                                                        │
+│                                                                              │
+│     php artisan config:clear                                             │
+│                                                                              │
+│ 6. Test email akan masuk inbox Mailtrap (bukan real inbox)              │
+│ 7. Cocok untuk development & debugging tanpa khawatir                   │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 🔟 TROUBLESHOOTING COMMANDS                                                  │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│ Check PHP installed:                                                      │
+│     php -v                                                                │
+│                                                                              │
+│ Check Laravel version:                                                    │
+│     php artisan --version                                                │
+│                                                                              │
+│ Check all queue jobs:                                                    │
+│     php artisan queue:list                                               │
+│                                                                              │
+│ Test SMTP connection (Tinker):                                           │
+│     php artisan tinker                                                   │
+│     config('mail')                                                        │
+│                                                                              │
+│ Check notification settings:                                             │
+│     php artisan tinker                                                   │
+│     App\Models\notifications_setting::all()                            │
+│                                                                              │
+│ Check recent log entries:                                                │
+│     tail -100 storage/logs/laravel.log                                  │
+│                                                                              │
+│ Delete all logs:                                                         │
+│     rm storage/logs/*.log                                               │
+│                                                                              │
+│ Check if port 587 open:                                                  │
+│     telnet smtp.gmail.com 587                                           │
+│     (Jika berhasil: Trying / Connected)                                 │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+
+═════════════════════════════════════════════════════════════════════════════════
+                           QUICK REFERENCE CHECKLIST
+═════════════════════════════════════════════════════════════════════════════════
+
+Step 1: Setup .env
+    [ ] MAIL_USERNAME updated
+    [ ] MAIL_PASSWORD updated
+    [ ] MAIL_FROM_ADDRESS updated
+    [ ] QUEUE_CONNECTION=sync (untuk testing)
+
+Step 2: Refresh Config
+    [ ] php artisan config:clear
+
+Step 3: Check Settings
+    [ ] Admin Panel → Settings → Email Notifications = ON
+
+Step 4: Test Email
+    [ ] php artisan tinker
+    [ ] Mail::raw('Test', fn($m) => $m->to('test@gmail.com'));
+    [ ] Check inbox Gmail
+
+Step 5: Production Ready
+    [ ] APP_DEBUG=false
+    [ ] QUEUE_CONNECTION=redis (atau database)
+    [ ] Test dengan real order
+
+═════════════════════════════════════════════════════════════════════════════════

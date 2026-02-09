@@ -69,7 +69,7 @@
                                 </li>
                                 <li class="scrollable-container media-list">
                                     @forelse (getNotifikasi(Auth::id()) as $notifikasis)
-                                        <a data-id-notif="{{$notifikasis->id}}" id="readNotif">
+                                        <a href="javascript:void(0);" class="readNotif" data-id-notif="{{$notifikasis->id}}" style="cursor: pointer; display: block; padding: 10px; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f5f5f5'" onmouseout="this.style.backgroundColor='transparent'">
                                             <div class="media d-flex align-items-start">
                                                 <div class="media-body">
                                                     <p class="media-heading"><span class="font-weight-bolder">{{$notifikasis->title}} 🎉</span></p><small class="notification-text"> {{$notifikasis->body}}.</small>
@@ -243,11 +243,11 @@
     <div class="drag-target"></div>
 
     <!-- BEGIN: Footer-->
-    <footer class="footer footer-static footer-light">
+    <!-- <footer class="footer footer-static footer-light">
         <p class="clearfix blue-grey lighten-2 mb-0"><span class="float-md-left d-block d-md-inline-block mt-25">COPYRIGHT &copy; 2020 - {{date('Y')}}<a class="text-bold-800 grey darken-2" href="https://andridesmana.space" target="_blank">Andri Desmana,</a>All rights Reserved</span><span class="float-md-right d-none d-md-block">Build With <i class="feather icon-heart pink"></i></span>
             <button class="btn btn-primary btn-icon scroll-top" type="button"><i class="feather icon-arrow-up"></i></button>
         </p>
-    </footer>
+    </footer> -->
     <!-- END: Footer-->
 
 
@@ -283,12 +283,74 @@
 
     <script type="text/javascript">
         // Read Notifikasi
-        $(document).on('click', '#readNotif', function () {
+        $(document).on('click', '.readNotif', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
             var id = $(this).attr('data-id-notif');
-            $.get('read-notifikasi', {'_token' : $('meta[name=csrf-token]').attr('content'),id:id}, function(_resp){
-                location.reload()
+            var $this = $(this);
+            
+            $.ajax({
+                url: 'read-notifikasi',
+                type: 'GET',
+                data: {
+                    '_token': $('meta[name=csrf-token]').attr('content'),
+                    'id': id
+                },
+                success: function(_resp){
+                    // Fade out dan hapus notifikasi
+                    $this.slideUp(300, function(){
+                        $this.remove();
+                        
+                        // Update badge counter
+                        var badge = $('.badge-up');
+                        var count = parseInt(badge.text()) || 0;
+                        if(count > 1){
+                            badge.text(count - 1);
+                        } else {
+                            badge.text('0').hide();
+                        }
+                        
+                        // Cek apakah masih ada notifikasi
+                        var remaining = $('.media-list .readNotif').length;
+                        if(remaining === 0) {
+                            // Jika tidak ada notifikasi, tampilkan pesan kosong
+                            $('.media-list').html('<div class="media d-flex align-items-start"><div class="media-body"><p class="media-heading"><span class="font-weight-bolder">Belum ada Notifikasi disini.</span></p><small class="notification-text"> Notifikasi akan muncul disini ketika sudah tersedia.</small></div></div>');
+                        }
+                    });
+                },
+                error: function(xhr, status, error){
+                    console.error('Error membaca notifikasi:', error);
+                    console.error('Response:', xhr.responseText);
+                }
             });
         });
+
+        // Auto Refresh Notifikasi setiap 10 detik
+        setInterval(function() {
+            $.ajax({
+                url: '/home',
+                type: 'GET',
+                success: function(data) {
+                    // Parse response untuk mendapatkan notifikasi baru
+                    var parser = new DOMParser();
+                    var xmlDoc = parser.parseFromString(data, "text/html");
+                    
+                    // Cek badge baru
+                    var newBadgeText = $(xmlDoc).find('.badge-up').text();
+                    var currentBadgeText = $('.badge-up').text() || '0';
+                    
+                    if(newBadgeText && parseInt(newBadgeText) > parseInt(currentBadgeText)) {
+                        // Ada notifikasi baru
+                        console.log('Notifikasi baru ditemukan!');
+                        location.reload(); // Reload untuk update notifikasi
+                    }
+                },
+                error: function(xhr, status, error){
+                    console.error('Error checking notifications:', error);
+                }
+            });
+        }, 10000); // Check setiap 10 detik
     </script>
     @yield('scripts')
 </body>

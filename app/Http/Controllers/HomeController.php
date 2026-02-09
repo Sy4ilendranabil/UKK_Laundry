@@ -206,4 +206,31 @@ class HomeController extends Controller
         return $notif;
     }
 
+    // Test Notif - untuk testing notifikasi
+    public function testNotif()
+    {
+        $userId = Auth::id();
+        $userRole = Auth::user()->auth;
+        
+        if($userRole == 'Admin' || $userRole == 'Karyawan') {
+            // Send test notification to current user
+            sendNotification(null, $userId, 'test', 'Testing Notifikasi', 'Ini adalah notifikasi test untuk memastikan sistem notifikasi berfungsi dengan baik! 🎉');
+            
+            // Also send to all admin and karyawan
+            sendNotificationToAdminAndKaryawan(null, 'test', 'Test Order Masuk', 'Ini adalah notifikasi test - Order masuk baru!');
+            
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Notifikasi test berhasil dikirim! Silakan refresh halaman untuk melihat notifikasi.',
+                'user_id' => $userId,
+                'role' => $userRole
+            ]);
+        }
+        
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Hanya Admin dan Karyawan yang bisa test notifikasi!'
+        ], 403);
+    }
+
 }
